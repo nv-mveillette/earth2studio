@@ -16,30 +16,57 @@
 
 import warnings
 
-from earth2studio.models.px.ace2 import ACE2ERA5
-from earth2studio.models.px.aifs import AIFS
-from earth2studio.models.px.aifsens import AIFSENS
-from earth2studio.models.px.atlas import Atlas
-from earth2studio.models.px.aurora import Aurora
+# PrognosticModel base class is always available without optional deps
 from earth2studio.models.px.base import PrognosticModel
-from earth2studio.models.px.cbottle_video import CBottleVideo
-from earth2studio.models.px.dlesym import DLESyM, DLESyMLatLon
-from earth2studio.models.px.dlwp import DLWP
-from earth2studio.models.px.dxwrapper import DiagnosticWrapper
-from earth2studio.models.px.fcn import FCN
-from earth2studio.models.px.fcn3 import FCN3
-from earth2studio.models.px.fengwu import FengWu
-from earth2studio.models.px.fuxi import FuXi
-from earth2studio.models.px.gencast_mini import GenCastMini
-from earth2studio.models.px.graphcast_operational import GraphCastOperational
-from earth2studio.models.px.graphcast_small import GraphCastSmall
-from earth2studio.models.px.interpmodafno import InterpModAFNO
-from earth2studio.models.px.pangu import Pangu3, Pangu6, Pangu24
-from earth2studio.models.px.persistence import Persistence
-from earth2studio.models.px.sfno import SFNO
-from earth2studio.models.px.stormcast import StormCast
-from earth2studio.models.px.stormscope import StormScopeGOES, StormScopeMRMS
+
+# Mapping of public name -> (module path, class name).
+# Modules are imported on first attribute access rather than at package load
+# time, so that importing a single model (e.g. FCN3) does not trigger the
+# transitive dependencies of unrelated models (e.g. StormCast's zarr/xarray
+# or ACE2's cftime).
+_LAZY_IMPORTS: dict[str, tuple[str, str]] = {
+    "ACE2ERA5":           ("earth2studio.models.px.ace2",                  "ACE2ERA5"),
+    "AIFS":               ("earth2studio.models.px.aifs",                  "AIFS"),
+    "AIFSENS":            ("earth2studio.models.px.aifsens",               "AIFSENS"),
+    "Atlas":              ("earth2studio.models.px.atlas",                  "Atlas"),
+    "Aurora":             ("earth2studio.models.px.aurora",                "Aurora"),
+    "CBottleVideo":       ("earth2studio.models.px.cbottle_video",         "CBottleVideo"),
+    "DLESyM":             ("earth2studio.models.px.dlesym",                "DLESyM"),
+    "DLESyMLatLon":       ("earth2studio.models.px.dlesym",                "DLESyMLatLon"),
+    "DLWP":               ("earth2studio.models.px.dlwp",                  "DLWP"),
+    "DiagnosticWrapper":  ("earth2studio.models.px.dxwrapper",             "DiagnosticWrapper"),
+    "FCN":                ("earth2studio.models.px.fcn",                   "FCN"),
+    "FCN3":               ("earth2studio.models.px.fcn3",                  "FCN3"),
+    "FengWu":             ("earth2studio.models.px.fengwu",                "FengWu"),
+    "FuXi":               ("earth2studio.models.px.fuxi",                  "FuXi"),
+    "GenCastMini":        ("earth2studio.models.px.gencast_mini",          "GenCastMini"),
+    "GraphCastOperational": ("earth2studio.models.px.graphcast_operational", "GraphCastOperational"),
+    "GraphCastSmall":     ("earth2studio.models.px.graphcast_small",       "GraphCastSmall"),
+    "InterpModAFNO":      ("earth2studio.models.px.interpmodafno",         "InterpModAFNO"),
+    "Pangu3":             ("earth2studio.models.px.pangu",                 "Pangu3"),
+    "Pangu6":             ("earth2studio.models.px.pangu",                 "Pangu6"),
+    "Pangu24":            ("earth2studio.models.px.pangu",                 "Pangu24"),
+    "Persistence":        ("earth2studio.models.px.persistence",           "Persistence"),
+    "SFNO":               ("earth2studio.models.px.sfno",                  "SFNO"),
+    "StormCast":          ("earth2studio.models.px.stormcast",             "StormCast"),
+    "StormScopeGOES":     ("earth2studio.models.px.stormscope",            "StormScopeGOES"),
+    "StormScopeMRMS":     ("earth2studio.models.px.stormscope",            "StormScopeMRMS"),
+}
 
 # Silence warning spam from various models
 warnings.filterwarnings("ignore")
 warnings.filterwarnings("ignore", category=FutureWarning)
+
+
+def __getattr__(name: str) -> object:
+    if name in _LAZY_IMPORTS:
+        import importlib
+
+        module_path, class_name = _LAZY_IMPORTS[name]
+        mod = importlib.import_module(module_path)
+        return getattr(mod, class_name)
+    raise AttributeError(f"module {__name__!r} has no attribute {name!r}")
+
+
+def __dir__() -> list[str]:
+    return ["PrognosticModel", *_LAZY_IMPORTS.keys()]
